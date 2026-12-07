@@ -1,0 +1,13 @@
+{
+  "name": "drekopf-grubenblitz-fuhrpark",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=24.15.0 <25"},
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node --env-file-if-exists=.env server/main.mjs",
+    "test": "npm run build && node --test"
+  },
+  "dependencies": {"openid-client": "6.9.1"}
+}

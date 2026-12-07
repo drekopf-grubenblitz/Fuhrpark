@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Fahrzeugstammdaten und Prüffristen für DREKOPF und GRUBENBLITZ">
+  <title>Fuhrpark · DREKOPF &amp; GRUBENBLITZ</title>
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+  <meta name="theme-color" content="#102b22">
+  <link rel="stylesheet" href="style.css">
+  <script src="fleet-api.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="service-mail.js" defer></script>
+  <script src="calendar.js" defer></script>
+  <script src="workshops.js" defer></script>
+  <script src="service-extras.js" defer></script>
+  <script src="service.js" defer></script>
+  <script src="inspection-catalogs.js" defer></script>
+  <script src="inspection-pdf.js" defer></script>
+  <script src="inspections.js" defer></script>
+  <script src="users.js" defer></script>
+  <script src="fleet-details.js" defer></script>
+  <script src="fleet-migration.js" defer></script>
+  <script src="install-app.js" defer></script>
+  <script src="analytics-charts.js" defer></script>
+  <script src="analytics.js" defer></script>
+  <script src="handbook.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><div class="shell top-inner">
+    <div class="wordmark"><img src="marken.png" alt="" width="42" height="42"><div><strong>DREKOPF <span>&amp;</span> GRUBENBLITZ</strong><small>Fuhrparkmanagement</small></div></div>
+    <form action="/auth/logout" method="post" class="logout-form"><button class="button" type="submit">Abmelden</button></form>
+    <nav class="section-nav" aria-label="Fuhrparkbereiche">
+      <button id="vehiclesNav" type="button" aria-current="page">Fahrzeuge</button>
+      <button id="servicesNav" type="button">Serviceaufträge</button>
+      <button id="calendarNav" type="button">Kalender</button>
+      <button id="workshopsNav" type="button">Stammdaten</button>
+      <button id="analyticsNav" type="button">Auswertungen</button>
+      <button id="handbookNav" type="button">Handbuch</button>
+      <button id="usersNav" type="button" hidden>Benutzerverwaltung</button>
+    </nav>
+    <button id="installFleetApp" class="button" type="button" hidden>App installieren</button>
+  </div></header>
+  <main class="shell">
+    <div id="rolePreview" class="role-preview" hidden><span>Vorschau als Bearbeiter · Änderungen sind gesperrt</span><button class="button" type="button" id="exitRolePreview">Vorschau beenden</button></div>
+    <div id="vehiclesView">
+    <section class="hero" aria-labelledby="pageTitle">
+      <div class="hero-copy"><h1 id="pageTitle">Fahrzeugübersicht</h1><p>Fahrzeugstammdaten, Finanzierung und Prüftermine im Blick.</p></div>
+      <button class="hero-action" id="newVehicle" type="button"><span data-icon="plus"></span> Fahrzeug anlegen</button>
+    </section>
+    <div class="fleet-sync"><p class="dataset-note"><span data-icon="info"></span> <span id="fleetSyncStatus" role="status">Gemeinsamer Fahrzeugbestand wird geladen …</span></p><button class="button" id="migrateFleet" type="button" hidden>Browserdaten übernehmen</button></div>
+    <section class="stats" aria-label="Kennzahlen zum gewählten Bestand">
+      <button class="stat" id="statTotal" type="button"><span class="stat-icon mint" data-icon="truck"></span><span><span class="stat-label">Fahrzeuge gesamt</span><strong id="totalValue">0</strong><small id="totalCaption">Gesamter Bestand</small></span></button>
+      <button class="stat" id="statDrekopf" type="button"><span class="stat-icon mint" data-icon="building"></span><span><span class="stat-label">DREKOPF</span><strong id="drekopfValue">0</strong><small>Fahrzeuge der Gesellschaft</small></span></button>
+      <button class="stat" id="statGrubenblitz" type="button"><span class="stat-icon lime" data-icon="building"></span><span><span class="stat-label">GRUBENBLITZ</span><strong id="grubenblitzValue">0</strong><small>Fahrzeuge der Gesellschaft</small></span></button>
+      <button class="stat" id="statDue" type="button"><span class="stat-icon amber" data-icon="calendar"></span><span><span class="stat-label">Prüfung fällig</span><strong id="dueValue">0</strong><small>Bis Ende des Folgemonats</small></span></button>
+    </section>
+    <section class="inventory" aria-labelledby="listingTitle">
+      <div class="inventory-heading"><div><h2 id="listingTitle">Fahrzeugbestand</h2><p id="resultSummary" role="status"></p></div>
+        <div class="actions"><button class="button" id="importButton" type="button"><span data-icon="upload"></span> CSV importieren</button><button class="button" id="exportButton" type="button"><span data-icon="download"></span> CSV exportieren</button></div>
+      </div>
+      <div class="toolbar">
+        <label class="search"><span data-icon="search"></span><input id="query" type="search" aria-label="Fahrzeuge durchsuchen" placeholder="Kennzeichen, FIN, Modell …"></label>
+        <div class="quick-filters">
+          <label class="select"><select id="company" aria-label="Nach Gesellschaft filtern"></select><span data-icon="chevron"></span></label>
+          <label class="select"><select id="department" aria-label="Nach Abteilung filtern"></select><span data-icon="chevron"></span></label>
+        </div>
+        <div class="actions table-actions"><button class="button" id="openFilters" type="button"><span data-icon="filter"></span> Filter <span class="count" id="filterCount" hidden></span></button><button class="button" id="openColumns" type="button"><span data-icon="columns"></span> Spalten</button></div>
+      </div>
+      <div class="chips" id="activeFilters" hidden></div>
+      <div class="table-scroll" id="tableScroll" tabindex="0" aria-label="Fahrzeugtabelle, horizontal scrollbar">
+        <table aria-label="Fahrzeugbestand"><thead id="tableHead"></thead><tbody id="tableBody"></tbody></table>
+      </div>
+      <div id="empty" class="empty" hidden><span class="stat-icon mint" data-icon="truck"></span><h3 id="emptyTitle"></h3><p id="emptyText"></p><button class="button primary" id="emptyAction" type="button"></button></div>
+      <div class="table-footer">
+        <span id="range"></span><div class="actions"><label class="select"><select id="pageSize" aria-label="Fahrzeuge pro Seite"><option value="10">10 pro Seite</option><option value="25">25 pro Seite</option><option value="50">50 pro Seite</option></select><span data-icon="chevron"></span></label><button class="button icon-button" id="previous" type="button" aria-label="Vorherige Seite"><span data-icon="left"></span></button><button class="button icon-button" id="next" type="button" aria-label="Nächste Seite"><span data-icon="right"></span></button></div>
+      </div>
+    </section>
+    </div>
+    <div id="servicesView" hidden>
+      <section class="hero" aria-labelledby="servicesTitle">
+        <div class="hero-copy"><h1 id="servicesTitle" tabindex="-1">Serviceaufträge</h1><p>Werkstatttermine abstimmen und Unterlagen je Fahrzeug ablegen.</p></div>
+        <button class="hero-action" id="newService" type="button"><span data-icon="plus"></span> Serviceauftrag anlegen</button>
+      </section>
+      <p class="dataset-note"><span data-icon="info"></span> Serviceaufträge und Anhänge stehen allen freigegebenen Nutzern zur Verfügung.</p>
+      <section class="inventory" aria-labelledby="serviceListTitle">
+        <div class="inventory-heading"><div><h2 id="serviceListTitle">Auftragsübersicht</h2><p id="serviceCount" role="status"></p></div></div>
+        <div class="toolbar">
+          <label class="search"><span data-icon="search"></span><input id="serviceQuery" type="search" aria-label="Serviceaufträge durchsuchen" placeholder="Kennzeichen, Serviceart, Beschreibung …"></label>
+          <label class="select"><select id="serviceStatusFilter" aria-label="Nach Auftragsstatus filtern">
+            <option value="">Alle Status</option><option value="open">Offen</option><option value="requested">Termin gewünscht</option><option value="planned">Termin geplant</option><option value="confirmed">Termin bestätigt</option><option value="closed">Erledigt</option><option value="undated">Ohne Termin</option>
+          </select><span data-icon="chevron"></span></label>
+          <label class="select"><select id="serviceVehicleFilter" aria-label="Nach Fahrzeug filtern"></select><span data-icon="chevron"></span></label>
+        </div>
+        <div class="table-scroll service-scroll" id="serviceScroll" tabindex="0" aria-label="Serviceaufträge, horizontal scrollbar">
+          <table aria-label="Serviceaufträge"><thead><tr>
+            <th scope="col">Fahrzeug</th><th scope="col">Serviceauftrag</th><th scope="col">Status</th><th scope="col">Wunschtermin</th><th scope="col">Geplant von</th><th scope="col">Geplant bis</th><th scope="col">Bestätigter Werkstatttermin</th><th scope="col">Dateien</th>
+          </tr></thead><tbody id="serviceRows"></tbody></table>
+        </div>
+        <div class="empty" id="serviceEmpty" hidden><span class="stat-icon mint" data-icon="calendar"></span><h3 id="serviceEmptyTitle"></h3><p id="serviceEmptyMessage"></p><button class="button primary" id="serviceEmptyAction" type="button"></button></div>
+      </section>
+    </div>
+    <div id="calendarView" hidden>
+      <section class="hero calendar-hero" aria-labelledby="calendarTitle">
+        <div class="hero-copy"><h1 id="calendarTitle" tabindex="-1">Servicekalender</h1><p>Werkstatttermine aus deinen Serviceaufträgen.</p></div>
+      </section>
+      <section class="inventory calendar-board" aria-labelledby="calendarPeriod">
+        <div class="calendar-toolbar">
+          <div class="actions">
+            <button type="button" class="button icon-button" id="calendarPrevious" aria-label="Vorheriger Zeitraum"><span data-icon="left"></span></button>
+            <button type="button" class="button" id="calendarToday">Heute</button>
+            <button type="button" class="button icon-button" id="calendarNext" aria-label="Nächster Zeitraum"><span data-icon="right"></span></button>
+          </div>
+          <h2 id="calendarPeriod" tabindex="-1"></h2>
+          <div class="calendar-modes" role="group" aria-label="Kalenderansicht">
+            <button type="button" data-calendar-mode="day">Tag</button>
+            <button type="button" data-calendar-mode="week">Woche</button>
+            <button type="button" data-calendar-mode="month" aria-pressed="true">Monat</button>
+          </div>
+        </div>
+        <div class="calendar-meta">
+          <div class="calendar-legend"><span class="pill ok">Bestätigt</span><span class="pill soon">? Geplant</span><span class="pill neutral">? Wunschtermin</span></div>
+          <span id="calendarCount" role="status"></span>
+          <button type="button" class="button" id="calendarUndated" hidden>Ohne Termin</button>
+          <button type="button" class="button" id="calendarRetry" hidden>Erneut laden</button>
+        </div>
+        <div id="calendarContent" class="calendar-content"></div>
+      </section>
+    </div>
+    <div id="usersView" hidden>
+      <section class="hero" aria-labelledby="usersTitle">
+        <div class="hero-copy"><h1 id="usersTitle" tabindex="-1">Benutzerverwaltung</h1><p>Zugänge und Rollen für den Fuhrpark verwalten.</p></div>
+        <button class="hero-action" id="addUser" type="button"><span data-icon="plus"></span> Benutzer anlegen</button>
+      </section>
+      <p class="dataset-note"><span data-icon="info"></span> Neue Benutzer benötigen ein Firmenkonto im freigegebenen Microsoft-Verzeichnis. Die Entra-Objekt-ID verknüpft das Firmenkonto mit diesem Zugang.</p>
+      <section class="inventory" aria-labelledby="userListTitle">
+        <div class="inventory-heading"><div><h2 id="userListTitle">Benutzer und Rechte</h2><p id="userStatus" role="status"></p></div><div class="actions"><a class="button" id="userMail" hidden>E-Mail-Entwurf öffnen</a></div></div>
+        <div class="table-scroll" tabindex="0" aria-label="Benutzer und Rollen, horizontal scrollbar">
+          <table><thead><tr><th scope="col">Benutzer</th><th scope="col">Rolle</th><th scope="col">Zugang</th><th scope="col">Aktionen</th></tr></thead><tbody id="userRows"></tbody></table>
+        </div>
+      </section>
+      <details class="inventory users-audit"><summary>Änderungshistorie der Zugriffsrechte</summary><div class="table-scroll" tabindex="0" aria-label="Änderungshistorie, horizontal scrollbar"><table><thead><tr><th scope="col">Zeitpunkt</th><th scope="col">Geändert von</th><th scope="col">Zugang</th><th scope="col">Vorher</th><th scope="col">Nachher</th></tr></thead><tbody id="userAudit"></tbody></table></div></details>
+    </div>
+    <div id="workshopsView" hidden>
+      <section class="hero" aria-labelledby="workshopsTitle">
+        <div class="hero-copy"><h1 id="workshopsTitle" tabindex="-1">Werkstätten</h1><p>Stammdaten und Kontakte für Serviceanfragen.</p></div>
+        <button class="hero-action" id="newWorkshop" type="button"><span data-icon="plus"></span> Werkstatt anlegen</button>
+      </section>
+      <section class="inventory workshop-panel" aria-labelledby="workshopListTitle">
+        <div class="inventory-heading"><div><h2 id="workshopListTitle">Werkstattverzeichnis</h2><p id="workshopStatus" role="status"></p></div><div class="actions"><button type="button" class="button" id="showWorkshopImport">CSV importieren</button></div></div>
+        <div class="toolbar"><label class="search"><span data-icon="search"></span><input type="search" id="workshopQuery" aria-label="Werkstätten durchsuchen" placeholder="Name, Anschrift oder Kontakt …"></label></div>
+        <div id="workshopList" class="workshop-list"></div>
+      </section>
+    </div>
+    <div id="analyticsView" hidden>
+      <section class="hero" aria-labelledby="analyticsTitle">
+        <div class="hero-copy"><h1 id="analyticsTitle" tabindex="-1">Auswertungen</h1><p>Bestand, Prüffristen und Werkstattaufträge im Überblick.</p></div>
+      </section>
+      <section class="inventory insights-settings" aria-label="Auswertungen konfigurieren">
+        <div class="insights-control-heading"><div><h2>Filter und Ansichten</h2><p class="dim">Filter gelten für die gesamte Auswertung.</p></div><button class="button" type="button" id="insightsReset">Standardansicht</button></div>
+        <div class="insights-controls">
+          <label class="field"><span>Gesellschaft</span><select id="insightsCompany"></select></label>
+          <label class="field"><span>Abteilung</span><select id="insightsDepartment"></select></label>
+          <label class="field"><span>Fahrzeugtyp</span><select id="insightsVehicleType"></select></label>
+          <label class="field"><span>Zeitraum für Aufträge und Kontrollen</span><select id="insightsPeriod"><option value="all">Gesamter Zeitraum</option><option value="30">Letzte 30 Tage</option><option value="90">Letzte 90 Tage</option><option value="365">Letzte 365 Tage</option><option value="custom">Eigener Zeitraum</option></select></label>
+        </div>
+        <div class="insights-controls insights-dates" id="insightsCustomPeriod" hidden>
+          <label class="field"><span>Von</span><input id="insightsFrom" type="date"></label>
+          <label class="field"><span>Bis</span><input id="insightsUntil" type="date"></label>
+        </div>
+        <details class="insights-config">
+          <summary>Gespeicherte Ansichten</summary>
+          <div class="insights-view-actions">
+            <label class="field"><span>Ansicht wählen</span><select id="insightsSavedView"></select></label>
+            <button type="button" class="button" id="insightsLoadView" disabled>Laden</button>
+            <button type="button" class="button danger-outline" id="insightsDeleteView" disabled>Entfernen</button>
+            <label class="field"><span>Name für diese Ansicht</span><input type="text" id="insightsViewName" maxlength="60" placeholder="z. B. Werkstattplanung"></label>
+            <button type="button" class="button" id="insightsSaveView">Ansicht speichern</button>
+          </div>
+          <p class="dim" id="insightsViewHint">Ansichten werden in diesem Browser gespeichert.</p>
+        </details>
+        <p id="insightsStatus" class="history-message dim" role="status"></p>
+      </section>
+      <div class="inventory insights-toolbar">
+        <label class="field"><span>Auswertung hinzufügen</span><select id="insightsNewChart"></select></label>
+        <button type="button" class="button primary" id="insightsAddChart">Hinzufügen</button>
+        <label class="check insights-kpi-toggle"><input type="checkbox" id="insightsShowSummary"><span>Kennzahlen anzeigen</span></label>
+      </div>
+      <div id="insightsSummary" class="insights-summary"></div>
+      <div id="insightsResults" class="insights-grid"></div>
+    </div>
+    <div id="handbookView" hidden>
+      <section class="hero handbook-hero" aria-labelledby="handbookTitle">
+        <div class="hero-copy"><h1 id="handbookTitle" tabindex="-1">Fuhrpark-Handbuch</h1><p>Die wichtigsten Abläufe mit Schrittfolgen und Beispielen.</p></div>
+      </section>
+      <div class="handbook-layout">
+        <aside class="inventory handbook-sidebar" aria-label="Handbuch durchsuchen">
+          <label class="search handbook-search"><span data-icon="search"></span><input id="handbookSearch" type="search" aria-label="Schnellsuche im Handbuch" placeholder="Suchen, z. B. HU oder PDF …"></label>
+          <p id="handbookResults" class="history-message dim" role="status"></p>
+          <div id="handbookTopics"></div>
+        </aside>
+        <article class="inventory handbook-article" id="handbookArticle" aria-live="polite"></article>
+      </div>
+    </div>
+  </main>
+
+  <dialog class="drawer" id="filterDialog" aria-labelledby="filterTitle">
+    <div class="dialog-heading"><div><h2 id="filterTitle">Spaltenfilter</h2><p>Mehrere Filter werden miteinander kombiniert.</p></div><button class="button icon-button" data-close type="button" aria-label="Filter schließen"><span data-icon="close"></span></button></div>
+    <div class="dialog-body"><label class="search drawer-search"><span data-icon="search"></span><input id="filterSearch" placeholder="Spalte finden …" aria-label="Filterspalte suchen" type="search"></label><div id="filterFields"></div></div>
+    <div class="dialog-footer"><button class="button" id="clearDraft" type="button">Zurücksetzen</button><button class="button primary" id="applyFilters" type="button">Filter anwenden</button></div>
+  </dialog>
+  <dialog class="drawer" id="columnDialog" aria-labelledby="columnTitle">
+    <div class="dialog-heading"><div><h2 id="columnTitle">Tabellenspalten</h2><p>Kennzeichen bleibt beim Scrollen sichtbar.</p></div><button class="button icon-button" data-close type="button" aria-label="Spalten schließen"><span data-icon="close"></span></button></div>
+    <div class="dialog-body"><div class="actions column-tools"><button class="button" id="allColumns" type="button">Alle einblenden</button><button class="button" id="defaultColumns" type="button">Standardansicht</button></div><div id="columnFields"></div></div>
+    <div class="dialog-footer"><button class="button primary" id="applyColumns" type="button">Ansicht übernehmen</button></div>
+  </dialog>
+  <dialog class="drawer wide" id="vehicleDialog" aria-labelledby="vehicleTitle">
+    <form id="vehicleForm">
+      <div class="dialog-heading"><div><h2 id="vehicleTitle"></h2><p>Stammdaten, Finanzierung und Prüftermine</p></div><button class="button icon-button" data-close type="button" aria-label="Fahrzeug schließen"><span data-icon="close"></span></button></div>
+      <div class="dialog-body">
+        <section class="service-history" id="vehicleMileage" aria-labelledby="mileageTitle" hidden>
+          <div class="history-heading"><h3 id="mileageTitle">Kilometerstand</h3><button class="button" id="editMileage" type="button">Kilometerstand erfassen</button></div>
+          <div class="mileage-current" id="mileageCurrent" role="status">
+            <strong id="mileageValue"></strong>
+            <time id="mileageTimestamp"></time>
+          </div>
+          <details class="mileage-history" id="mileageHistory" hidden>
+            <summary id="mileageHistorySummary">Kilometerhistorie</summary>
+            <ul id="mileageEntries" class="history-orders"></ul>
+          </details>
+        </section>
+        <section class="service-history" id="vehicleHistory" aria-labelledby="historyTitle" hidden>
+          <div class="history-heading"><h3 id="historyTitle" tabindex="-1">Servicehistorie</h3><span id="historyCount" class="pill neutral" hidden></span></div>
+          <p id="historyMessage" class="history-message dim" role="status"></p>
+          <button class="button" id="retryHistory" type="button" hidden>Erneut laden</button>
+          <ul id="historyOrders" class="history-orders"></ul>
+        </section>
+        <section class="service-history" id="vehicleInspections" aria-labelledby="inspectionsTitle" hidden>
+          <div class="history-heading"><h3 id="inspectionsTitle" tabindex="-1">Fahrzeugkontrollen</h3><button class="button primary" id="startInspection" type="button">Fahrzeugkontrolle starten</button></div>
+          <p id="inspectionListMessage" class="history-message dim" role="status"></p>
+          <ul id="inspectionList" class="history-orders"></ul>
+        </section>
+        <section class="service-history" id="dueVehicleSection" hidden aria-labelledby="dueVehicleTitle">
+          <div class="history-heading"><h3 id="dueVehicleTitle">Fällige Prüfungen</h3><button type="button" class="button" id="dueVehicleOrder">Serviceauftrag anlegen</button></div>
+          <div id="dueVehicleItems"></div>
+        </section>
+        <div id="vehicleDocuments" hidden></div>
+        <div id="vehicleComments" hidden></div>
+        <div id="vehicleFields"></div>
+      </div>
+      <div class="dialog-footer vehicle-footer">
+        <div class="actions vehicle-secondary"><button class="button danger-outline" id="deleteVehicle" type="button" hidden>Fahrzeug löschen</button><button class="button" id="vehicleServices" type="button" hidden>Serviceaufträge</button></div>
+        <div class="actions"><button class="button" data-close type="button">Schließen</button><button class="button primary" id="saveVehicle" type="submit">Fahrzeug speichern</button></div>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="confirm" id="mileageDialog" aria-labelledby="mileageDialogTitle">
+    <form id="mileageForm">
+      <div class="dialog-heading"><div><h2 id="mileageDialogTitle">Kilometerstand erfassen</h2><p id="mileagePlate"></p></div></div>
+      <div class="dialog-body">
+        <label class="field"><span>Kilometerstand in km</span><input id="mileageInput" type="number" inputmode="numeric" min="0" max="9007199254740991" step="1" required autofocus></label>
+        <p class="history-message dim">Datum und Uhrzeit werden beim Speichern automatisch erfasst.</p>
+      </div>
+      <div class="dialog-footer"><button class="button" data-close type="button">Abbrechen</button><button class="button primary" id="saveMileage" type="submit">Kilometerstand speichern</button></div>
+    </form>
+  </dialog>
+  <dialog class="confirm" id="deleteDialog" aria-labelledby="deleteTitle" aria-describedby="deleteMessage">
+    <div class="dialog-heading"><div><h2 id="deleteTitle">Fahrzeug löschen?</h2><p id="deleteMessage"></p></div></div>
+    <div class="dialog-footer">
+      <button class="button" data-close type="button" autofocus>Abbrechen</button>
+      <button class="button danger" id="confirmDelete" type="button">Endgültig löschen</button>
+    </div>
+  </dialog>
+  <dialog class="drawer wide" id="importDialog" aria-labelledby="importTitle">
+    <div class="dialog-heading"><div><h2 id="importTitle">CSV importieren</h2><p>Fahrzeugdaten aus einer CSV-Datei in den eigenen Bestand übernehmen.</p></div><button class="button icon-button" data-close type="button" aria-label="Import schließen"><span data-icon="close"></span></button></div>
+    <div class="dialog-body import-body">
+      <div class="import-callout"><strong>CSV-Vorlage für alle 24 Felder</strong><p>Das Kennzeichen ist Pflicht. Bei gleichem Kennzeichen werden die Spalten aus der Datei übernommen. Leere CSV-Zellen leeren das zugehörige Feld.</p><button class="button" id="downloadTemplate" type="button"><span data-icon="download"></span> CSV-Vorlage</button></div>
+      <label class="field"><span>CSV-Datei auswählen</span><input id="csvFile" type="file" accept=".csv,text/csv,text/plain"></label>
+      <div id="importSummary" class="import-result" role="status" hidden></div>
+    </div>
+    <div class="dialog-footer"><button class="button" data-close type="button">Abbrechen</button><button class="button primary" id="commitImport" type="button" disabled>Import übernehmen</button></div>
+  </dialog>
+  <dialog class="drawer wide" id="serviceDialog" aria-labelledby="serviceDialogTitle">
+    <form id="serviceForm">
+      <div class="dialog-heading"><div><h2 id="serviceDialogTitle">Serviceauftrag anlegen</h2><p id="serviceFormStatus"></p></div><button class="button icon-button" data-close type="button" aria-label="Serviceauftrag schließen"><span data-icon="close"></span></button></div>
+      <div class="dialog-body">
+        <fieldset class="field-group">
+          <legend>Auftrag</legend>
+          <div class="form-grid service-form-grid">
+            <label class="field"><span>Fahrzeug *</span><select id="serviceVehicle" name="vehicleId" required></select></label>
+            <label class="field"><span>Serviceart *</span><input name="type" id="serviceType" type="text" list="serviceTypes" maxlength="100" required placeholder="z. B. Inspektion"><datalist id="serviceTypes"></datalist></label>
+            <label class="field service-full"><span>Interne Auftragsbeschreibung</span><textarea id="serviceDescription" name="description" rows="3" maxlength="500" placeholder="Was soll die Werkstatt erledigen?"></textarea></label>
+          </div>
+        </fieldset>
+        <fieldset class="field-group">
+          <legend>Servicepositionen</legend>
+          <div id="servicePositionNotes" class="position-notes"></div>
+          <div id="servicePositions"></div>
+          <button type="button" class="button" id="addServicePosition">Position hinzufügen</button>
+        </fieldset>
+        <fieldset class="field-group">
+          <legend>Werkstatt</legend>
+          <div class="form-grid service-form-grid">
+            <label class="field"><span>Werkstatt suchen</span><input type="search" id="serviceWorkshopSearch" placeholder="Name, Anschrift oder Kontakt …"></label>
+            <label class="field"><span>Werkstatt auswählen</span><select id="serviceWorkshop" name="workshopId"></select></label>
+            <label class="field service-full"><span>Wunschdatum für die Reparatur</span><input id="serviceRepairWish" name="repairWish" type="date"><small class="dim">Erscheint als Wunschtermin im Kalender und in der Reparaturanfrage.</small></label>
+          </div>
+          <div id="serviceWorkshopDetails" aria-live="polite"></div>
+          <div class="service-mail-actions">
+            <button type="button" class="button" id="openOutlook">E-Mail vorbereiten</button>
+            <p class="inline-error" id="serviceMailError" role="status" hidden></p>
+            <div class="service-mail-status" id="serviceMailStatus" hidden>
+              <p id="serviceMailStatusText" role="status"></p>
+              <button type="button" class="button" id="confirmServiceMail" hidden>Versand bestätigen</button>
+              <details id="serviceMailHistory" hidden><summary>E-Mail-Verlauf</summary><ul id="serviceMailHistoryRows"></ul></details>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset class="field-group">
+          <legend>Werkstatttermine</legend>
+          <div class="form-grid service-form-grid">
+            <label class="field service-full"><span>Wunschtermin</span><input id="serviceDesired" name="desired" type="date"></label>
+            <label class="field"><span>Geplant von</span><input id="servicePlanned" name="planned" type="datetime-local"></label>
+            <label class="field"><span>Geplant bis</span><input id="servicePlannedEnd" name="plannedEnd" type="datetime-local"></label>
+            <label class="field"><span>Bestätigter Termin</span><input id="serviceConfirmed" name="confirmed" type="datetime-local"></label>
+          </div>
+          <button class="button service-copy" id="confirmPlanned" type="button">Geplanten Termin bestätigen</button>
+        </fieldset>
+        <fieldset class="field-group">
+          <legend>Dateien</legend>
+          <label class="field"><span>Dateien hinzufügen</span><input id="serviceFiles" type="file" multiple></label>
+          <ul id="serviceAttachments" class="attachments" hidden></ul>
+        </fieldset>
+        <label class="check" id="serviceClosedField"><input id="serviceClosed" name="closed" type="checkbox"><span>Auftrag erledigt</span></label>
+        <div id="serviceComments" hidden></div>
+        <p id="serviceFormError" class="inline-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-footer vehicle-footer">
+        <button class="button danger-outline" id="deleteService" type="button" hidden>Auftrag löschen</button>
+        <div class="actions"><button class="button" data-close type="button">Schließen</button><button class="button primary" id="saveService" type="submit">Auftrag speichern</button></div>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="confirm" id="deleteServiceDialog" aria-labelledby="deleteServiceTitle" aria-describedby="deleteServiceMessage">
+    <div class="dialog-heading"><div><h2 id="deleteServiceTitle">Serviceauftrag löschen?</h2><p id="deleteServiceMessage"></p><p id="deleteServiceError" class="inline-error" role="alert" hidden></p></div></div>
+    <div class="dialog-footer"><button class="button" data-close type="button" autofocus>Abbrechen</button><button class="button danger" id="confirmDeleteService" type="button">Endgültig löschen</button></div>
+  </dialog>
+  <dialog class="drawer wide" id="inspectionDialog" data-no-backdrop-close aria-labelledby="inspectionTitle">
+    <form id="inspectionForm">
+      <div class="dialog-heading"><div><h2 id="inspectionTitle">Fahrzeugkontrolle</h2><p id="inspectionSubtitle"></p></div><button class="button icon-button" id="closeInspection" type="button" aria-label="Kontrolle schließen"><span data-icon="close"></span></button></div>
+      <div class="dialog-body">
+        <fieldset id="inspectionChoice" class="field-group">
+          <legend>Checkliste auswählen</legend>
+          <div id="inspectionCatalogOptions" class="actions"></div>
+        </fieldset>
+        <div id="inspectionContent" hidden>
+          <p id="inspectionProgress" tabindex="-1" class="pill neutral" role="status"></p>
+          <div id="inspectionPoints"></div>
+          <fieldset id="inspectionSignatures" class="field-group">
+            <legend>Digitale Unterschriften</legend>
+            <p class="history-message dim">Beide Personen unterschreiben eigenhändig im jeweiligen Unterschriftsfeld. Änderungen an Prüfpunkten oder Namen löschen die erfassten Unterschriften.</p>
+            <div id="inspectionSignatureFields"></div>
+          </fieldset>
+        </div>
+        <p id="inspectionError" class="inline-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-footer vehicle-footer">
+        <button class="button danger-outline" id="deleteInspection" type="button" hidden>Entwurf löschen</button>
+        <div class="actions"><button class="button" id="saveInspection" type="button" hidden>Entwurf speichern</button><button class="button primary" id="finishInspection" type="submit" hidden>Abschließen und PDF ablegen</button></div>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="confirm" id="deleteInspectionDialog" aria-labelledby="deleteInspectionTitle">
+    <div class="dialog-heading"><div><h2 id="deleteInspectionTitle">Kontrollentwurf löschen?</h2><p>Die Eingaben und Unterschriften dieses Entwurfs werden dauerhaft gelöscht.</p><p id="deleteInspectionError" class="inline-error" role="alert" hidden></p></div></div>
+    <div class="dialog-footer"><button class="button" data-close type="button" autofocus>Abbrechen</button><button class="button danger" id="confirmDeleteInspection" type="button">Entwurf löschen</button></div>
+  </dialog>
+  <dialog class="confirm" id="userDialog" aria-labelledby="userDialogTitle">
+    <form id="userForm">
+      <div class="dialog-heading"><h2 id="userDialogTitle">Benutzer anlegen</h2></div>
+      <div class="dialog-body user-fields">
+        <label class="field"><span>Name</span><input id="userName" type="text" maxlength="120" required autofocus></label>
+        <label class="field"><span>Firmen-E-Mail-Adresse</span><input id="userEmail" type="email" maxlength="254" required></label>
+        <label class="field" id="userOidField"><span>Entra-Objekt-ID</span><input id="userOid" type="text" maxlength="36" autocomplete="off"></label>
+        <label class="field"><span>Rolle</span><select id="userRole"><option value="editor">Bearbeiter</option><option value="admin">Administrator</option></select></label>
+        <label class="check"><input id="userActive" type="checkbox" checked><span>Zugang aktiv</span></label>
+        <p id="userFormError" class="inline-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-footer"><button class="button" data-close type="button">Abbrechen</button><button class="button primary" id="saveUser" type="submit">Speichern</button></div>
+    </form>
+  </dialog>
+  <dialog class="confirm" id="deleteUserDialog" aria-labelledby="deleteUserTitle">
+    <div class="dialog-heading"><div><h2 id="deleteUserTitle">Benutzerzugang löschen?</h2><p id="deleteUserMessage"></p><p id="deleteUserError" class="inline-error" role="alert" hidden></p></div></div>
+    <div class="dialog-footer"><button class="button" data-close type="button" autofocus>Abbrechen</button><button class="button danger" id="deleteUser" type="button">Zugang löschen</button></div>
+  </dialog>
+  <dialog class="confirm mail-preview" id="outlookRecipients" aria-labelledby="outlookRecipientsTitle">
+    <div class="dialog-heading"><div><h2 id="outlookRecipientsTitle">E-Mail-Vorschau</h2><p id="outlookWorkshop"></p></div></div>
+    <div class="dialog-body mail-preview-body">
+      <label class="field"><span>E-Mail-Art</span><select id="outlookMailKind"></select></label>
+      <fieldset class="field-group mail-addresses"><legend>An</legend><div id="outlookAddresses"></div></fieldset>
+      <details id="outlookCcPanel"><summary>+ CC</summary>
+        <div id="outlookCcContacts" class="mail-address-list"></div>
+        <label class="field"><span>Weitere CC-Adressen</span><input id="outlookCc" type="email" multiple placeholder="Adressen mit Komma trennen"></label>
+      </details>
+      <details id="outlookExtraPanel"><summary>Weitere Angaben</summary><div id="outlookExtras" class="mail-address-list"></div></details>
+      <div class="mail-message">
+        <p><strong>Betreff</strong><br><span id="outlookSubject"></span></p>
+        <p><strong>Nachricht</strong></p><div id="outlookBody"></div>
+      </div>
+      <div id="outlookPositionWarnings" class="mail-position-warnings"></div>
+      <p class="dim" id="outlookSaveHint" hidden>Speichere den Auftrag vor dem Öffnen des Entwurfs, damit du den Versand im Auftrag dokumentieren kannst.</p>
+      <p class="inline-error" id="outlookError" role="status" hidden></p>
+    </div>
+    <div class="dialog-footer"><button type="button" class="button" data-close>Schließen</button><a class="button primary" id="outlookComposeLink" target="_blank" rel="noopener noreferrer" aria-disabled="true">In Outlook öffnen</a></div>
+  </dialog>
+  <dialog class="drawer wide" id="workshopDialog" aria-labelledby="workshopDialogTitle">
+    <form id="workshopForm" class="dialog-form">
+      <div class="dialog-heading"><h2 id="workshopDialogTitle">Werkstatt anlegen</h2><button class="button icon-button" data-close type="button" aria-label="Schließen"><span data-icon="close"></span></button></div>
+      <div class="dialog-body">
+        <div class="form-grid service-form-grid">
+          <label class="field"><span>Name</span><input id="workshopName" required maxlength="160"></label>
+          <label class="field service-full"><span>Anschrift</span><textarea id="workshopAddress" maxlength="500" rows="2"></textarea></label>
+          <label class="field service-full"><span>Notizen</span><textarea id="workshopNotes" maxlength="2000" rows="2"></textarea></label>
+        </div>
+        <fieldset class="field-group workshop-contacts"><legend>Ansprechpartner und Kontaktdaten</legend><div id="workshopContacts"></div><button type="button" class="button" id="addWorkshopContact">Kontakt hinzufügen</button></fieldset>
+        <p id="workshopError" class="inline-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-footer"><button type="button" class="button" data-close>Abbrechen</button><button type="submit" class="button primary" id="saveWorkshop">Werkstatt speichern</button></div>
+    </form>
+  </dialog>
+  <dialog class="drawer wide" id="workshopImportDialog" aria-labelledby="workshopImportTitle">
+    <div class="dialog-heading"><div><h2 id="workshopImportTitle">Werkstatt-CSV importieren</h2><p>Mehrere Zeilen mit derselben Werkstatt-ID bilden die Kontakte einer Werkstatt.</p></div><button class="button icon-button" data-close type="button" aria-label="Schließen"><span data-icon="close"></span></button></div>
+    <div class="dialog-body workshop-import-content">
+      <button type="button" class="button" id="workshopTemplate">CSV-Vorlage herunterladen</button>
+      <label class="field"><span>CSV-Datei</span><input type="file" id="workshopCsv" accept=".csv,text/csv,text/plain"></label>
+      <p class="history-message dim">Bei einer Aktualisierung ersetzt die CSV Anschrift und Kontakte der Werkstatt. Gib deshalb alle Kontakte der Werkstatt in der Datei an.</p>
+      <p id="workshopImportStatus" role="status"></p><ul id="workshopImportErrors" class="inline-error"></ul><div id="workshopImportPreview"></div>
+    </div>
+    <div class="dialog-footer"><button type="button" class="button" data-close>Schließen</button><button type="button" class="button primary" id="commitWorkshops" disabled>Gültige Werkstätten importieren</button></div>
+  </dialog>
+  <dialog class="confirm" id="fleetMigrationDialog" aria-labelledby="fleetMigrationTitle">
+    <div class="dialog-heading"><div><h2 id="fleetMigrationTitle">Browserdaten in den gemeinsamen Fuhrpark übernehmen</h2><p>Übernommene Datensätze und Dateien sind für alle freigegebenen Fuhrpark-Nutzer sichtbar.</p></div></div>
+    <div class="dialog-body"><p id="fleetMigrationSummary" role="status"></p><ul id="fleetMigrationIssues" class="inline-error"></ul></div>
+    <div class="dialog-footer"><button type="button" class="button" data-close>Schließen</button><button type="button" class="button primary" id="confirmFleetMigration" disabled>In gemeinsamen Bestand übernehmen</button></div>
+  </dialog>
+  <dialog class="drawer" id="inspectionPhotosDialog" aria-labelledby="inspectionPhotosTitle">
+    <div class="dialog-heading"><h2 id="inspectionPhotosTitle">Fotos der Fahrzeugkontrolle</h2><button class="button icon-button" data-close type="button" aria-label="Schließen"><span data-icon="close"></span></button></div>
+    <div class="dialog-body" id="inspectionPhotosList"></div>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

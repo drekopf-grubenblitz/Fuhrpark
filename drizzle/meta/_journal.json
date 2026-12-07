@@ -1,0 +1,41 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1796007600000,
+      "tag": "0000_fleet_users",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796012400000,
+      "tag": "0001_fleet_workshops",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796135160000,
+      "tag": "0002_fleet_shared",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796143200000,
+      "tag": "0003_fleet_comment_deletion",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796191200000,
+      "tag": "0004_fleet_service_mail",
+      "breakpoints": true
+    }
+  ]
+}
